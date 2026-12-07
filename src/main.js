@@ -427,7 +427,7 @@ viewer.camera.moveEnd.addEventListener(() => {
 const placesDataSource = new Cesium.GeoJsonDataSource("placeData");
 await viewer.dataSources.add(placesDataSource);
 let nextEntityId = 0; // helps with id labeling
-const session_geoids = new Set(); // Designed for storing unique values
+const session_geoids = new Set(); // Designed for storing unique values;
 
 async function fetchPlaces(west, south, east, north) {
     // Call the API to get the place data in the given area
@@ -486,7 +486,7 @@ async function fetchPlaces(west, south, east, north) {
         // Adds place to the placeData data source if new.
         if (new_geoids.has(geoid)) { placesDataSource.entities.add(entity); }
     }
-
+    
     for (const entity of [...placesDataSource.entities.values]) {
         const geoid = String(entity.properties.geoid.getValue());
         if (!session_geoids.has(geoid)) {
@@ -514,18 +514,18 @@ async function fetchPlaces(west, south, east, north) {
         const labelLongitude = firstEntity.properties.label_longitude.getValue();
 
         // Prevent duplicate labels
-        if (viewer.entities.getById(geoID + "-label")) { continue; }
+        if (placesDataSource.entities.getById(geoID + "-label")) { continue; }
 
         // Create the label center
         const center = Cesium.Cartesian3.fromDegrees(labelLongitude, labelLatitude);
         // Add a label to the created boundary
-        const label = viewer.entities.add({
+        const label = placesDataSource.entities.add({
             id: geoID + "-label",
             position: center, // Trying to make this work
+            properties: firstEntity.properties, // Should adopt the properties of the represented entity
 
             label: {
                 text: name,
-                properties: firstEntity.properties,
                 font: "24px sans-serif",
                 fillColor: Cesium.Color.WHITE,
                 outlineColor: Cesium.Color.BLACK,
@@ -560,9 +560,11 @@ async function fetchPlaces(west, south, east, north) {
         };
         //console.log("The inital styling for the .hoverStyle is added!");
         //console.log(`'${file}' finished!`);
-    }
+    }    
+
 }
 
 async function removePlaces() {
     placesDataSource.entities.removeAll();
+    //session_geoids.removeAll();
 }
