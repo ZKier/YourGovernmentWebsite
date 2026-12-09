@@ -566,5 +566,5 @@ async function fetchPlaces(west, south, east, north) {
 
 async function removePlaces() {
     placesDataSource.entities.removeAll();
-    //session_geoids.removeAll();
+    session_geoids.clear();
 }
