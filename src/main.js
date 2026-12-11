@@ -10,8 +10,9 @@ import * as sidebar from "./infopanel.js";
 
 //let countyData = {}; // initalize dataObject
 const API_BASE = import.meta.env.VITE_FLASK_API_BASE; // Actual location located in .env file
-//Ion.defaultAccessToken = 'your_access_token';
-console.log("API_BASE:", API_BASE);
+Cesium.Ion.defaultAccessToken = import.meta.env.VITE_CESIUM_ACCESS_TOKEN;
+
+
 // Create a globe and remove the infobox and selection indicator
 const viewer = new Cesium.Viewer('map-container', {
     infoBox: false, // removes the infobox to the side of the page.
@@ -19,63 +20,80 @@ const viewer = new Cesium.Viewer('map-container', {
     terrain: Cesium.Terrain.fromWorldTerrain(),
 });  
 
-// Pull the US GeoJSON data to create a boundary
-const boundary = await Cesium.GeoJsonDataSource.load(
+const geoJsonFiles = [
     '/data/us_nation.geojson',
+    '/data/us_state_data.geojson'
+];
+
+const boundaries = [];
+
+for (const file of geoJsonFiles) {
+    console.log(`'${file}' started!`);
+    
+    // Pull the GeoJSON data to create a boundary.
+    const boundary = await Cesium.GeoJsonDataSource.load(
+    file,
     {
         stroke: Cesium.Color.RED,
         fill: Cesium.Color.TRANSPARENT,
         strokeWidth: 5,
         clampToGround: false
     }
-);
+    );
+    console.log("GeoJSON data was successfully pulled!");
 
-// Add the US GeoJSON boundary to the globe
-viewer.dataSources.add(boundary);
-const entity = boundary.entities.values[0];
-const name = entity.name;
+    // Add the GeoJSON boundary to the globe
+    viewer.dataSources.add(boundary);
+    const entity = boundary.entities.values[0];
+    boundaries.push(boundary);
+    const name = entity.name;
+    console.log("GeoJSON boundary was successfully added to the globe!");
 
-// Add a label to the created boundary, at the moment the US because position is hardcoded
-const label = viewer.entities.add({
-    id: entity.id + "-label",
-    position: Cesium.Cartesian3.fromDegrees(-98.5, 39.5),
+    // Add a label to the created boundary
+    const label = viewer.entities.add({
+        id: entity.id + "-label",
+        position: Cesium.Cartesian3.fromDegrees(-98.5, 39.5), // THIS NEEDS TO BE UPDATED
 
-    label: {
-        text: name,
-        font: "24px sans-serif",
-        fillColor: Cesium.Color.WHITE,
-        outlineColor: Cesium.Color.BLACK,
-        outlineWidth: 2,
+        label: {
+            text: name,
+            font: "24px sans-serif",
+            fillColor: Cesium.Color.WHITE,
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 2,
 
-        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
 
-        // Creates a rectangular area behind the text
-        showBackground: true,
-        //backgroundColor: Cesium.Color.BLACK.withAlpha(0.01),
-        backgroundColor: Cesium.Color.TRANSPARENT,
-        backgroundPadding: new Cesium.Cartesian2(10, 6),
+            // Creates a rectangular area behind the text
+            showBackground: true,
+            //backgroundColor: Cesium.Color.BLACK.withAlpha(0.01),
+            backgroundColor: Cesium.Color.TRANSPARENT,
+            backgroundPadding: new Cesium.Cartesian2(10, 6),
 
-        verticalOrigin: Cesium.VerticalOrigin.Center,
-        horizontalOrigin:Cesium.HorizontalOrigin.Center,
-        disableDepthTestDistance: 15000000, // maybe i can make an if condition for if the location is visible on the screen
-        //eyeOffset: new Cesium.Cartesian3(0, 0, -10000),
+            verticalOrigin: Cesium.VerticalOrigin.Center,
+            horizontalOrigin:Cesium.HorizontalOrigin.Center,
+            disableDepthTestDistance: 15000000, // maybe i can make an if condition for if the location is visible on the screen
+            //eyeOffset: new Cesium.Cartesian3(0, 0, -10000),
 
-        distanceDisplayCondition:
-            new Cesium.DistanceDisplayCondition(
-                0.0,
-                30000000.0
-            )
-    }
-});
+            distanceDisplayCondition:
+                new Cesium.DistanceDisplayCondition(
+                    0.0,
+                    30000000.0
+                )
+        }
+    });
+    label.myBoundary = boundary; // Stash the boundary this label represents
+    console.log("GeoJSON boundary label was successfully added to the globe!");
 
-// Stash the boundary this label represents
-label.myBoundary = boundary;
+    // Adds styling during hover
+    label.hoverStyle = {
+        fillColor: Cesium.Color.YELLOW,
+        outlineColor: Cesium.Color.RED
+    };
+    console.log("The inital styling for the .hoverStyle is added!");
+    console.log(`'${file}' finished!`);
+}
 
-// Adds styling during hover
-label.hoverStyle = {
-    fillColor: Cesium.Color.YELLOW,
-    outlineColor: Cesium.Color.RED
-};
+
 
 // creates a way for the .hoverStyle property to be used
 const labelHoverHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -103,12 +121,6 @@ labelHoverHandler.setInputAction((movement) => {
     }
 }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
 
-// Make the label clickable (This won't work I have to focus on the other handler)
-label.onClick = () => {
-    console.log("United States clicked!");
-    //goTo(boundary); // I want it to go to the thing that the label represents...
-};
-
 async function goTo(boundary0) {
     await viewer.flyTo(boundary0, {
         duration: 2.0,
@@ -119,16 +131,6 @@ async function goTo(boundary0) {
         ),
     });
 }
-
-//Have the camera fly to the US Center
-await viewer.flyTo(boundary, {
-  duration: 2.0,
-  offset: new Cesium.HeadingPitchRange(
-    Cesium.Math.toRadians(0), // compass direction'0 = Facing North' every +90 is a clockwise turn so E S W
-    Cesium.Math.toRadians(-90), // Angle that you look at the planet, -90 is looking stright down
-    0 // zoom
-  ),
-});
 
 // Display [Longitude / Latitude] values in the console on click.
 const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -220,116 +222,6 @@ sidebarIcon.addEventListener("click", () => {
     const wrapper = document.getElementById("info-panel-wrapper");
     wrapper.classList.toggle("closed");
 });
-
-// Pull json data
-// fetch("my-government-map\public\data\counties.json")
-//   .then(response => response.json())
-//   .then(data => {
-//     countyData = data;
-//   });
-
-// Pulls the svg file
-// fetch("svg/Usa_counties_large.svg")
-//     // when the file arrives convert it to text
-//     .then(response => response.text())
-//     // put the svg that you just pulled into the map-container element from document
-//     .then(svg => {
-//         document.getElementById("map-container").innerHTML = svg;
-        
-//         // check to see if the document was properly accessed
-//         //console.log(document.querySelector("#map-container svg"));
-
-//         // Organize zoom features from imported script in document.
-//         // svgPanZoom('#map-container svg', {
-//         //     zoomEnabled: true,
-//         //     controlIconsEnabled: true,
-//         //     fit: true,
-//         //     center: true,
-
-//         //     minZoom: 1, // 1 is the default size.
-//         //     maxZoom: 20 // 20 is 20x the size.
-//         // });
-
-//         // Prevent zooming out past the starting fitted view
-//         //const startingZoom = panZoomMap.getZoom();
-//         //panZoomMap.setMinZoom(startingZoom);
-
-//         // collect all of the states
-//         const states = document.querySelectorAll("g[id]");
-//         // collect all of the counties using ids that begin with 'c'
-//         const counties = document.querySelectorAll('path[id^="c"]');
-
-//         counties.forEach(county => {
-//             county.addEventListener("mouseenter", () => {
-//                 // go up the parents and find the closest <g>
-//                 const state = county.closest("g[id]");
-//                 // debugging
-//                 console.log("County:", county.id);
-//                 console.log("State:", state?.id);
-//                 state.querySelectorAll('path[id^="c"]').forEach(c => {
-//                     c.classList.add("state-hover");
-//                 });
-//             });
-
-//             county.addEventListener("mouseleave", () => {
-//                 const state = county.closest("g[id]");
-
-//                 state.querySelectorAll('path[id^="c"]').forEach(c => {
-//                     c.classList.remove("state-hover");
-//                 });
-//             });
-//         });
-
-//         // do what you want to each state
-//         counties.forEach(county => {
-//             county.addEventListener("click", () => {
-//                 const data = countyData[county.id]; // this is supposed to pull from database
-//                 const state = county.closest("g[id]");
-//                 const stateID = state.id.replace("_", " ");
-                
-//                 const countyID = document.getElementById(county.id);
-//                 const title = countyID.querySelector("title").textContent;
-//                 const countyName = title.split(",")[0];
-
-//                 // updating the sidebar
-//                 if (!data) {
-//                     // update nation dropdown
-//                     updateDropdownHeader("nation", "Nation: " + "United States of America");
-//                     // update state dropdown
-//                     updateDropdownHeader("state", stateID);
-//                     // update county dropdown
-//                     updateDropdownHeader("county", `${countyName} County`);
-//                     // update municipality dropdown
-//                     updateDropdownHeader("municipality", "Municipality: N/A");
-
-//                     // Populates the dropdown
-//                     createDropdownContent(data);
-
-//                     //createProfiles("nation"); // TESTING
-//                     return;
-//                 // Updated dropdown headers when the data is available
-//                 } else {
-//                     // update nation dropdown
-//                     updateDropdownHeader("nation", "Nation: " + "United States of America");
-//                     // update state dropdown
-//                     updateDropdownHeader("state", "State: " + data.state);
-//                     // update county dropdown
-//                     updateDropdownHeader("county", "County: " + data.county);
-//                     // update municipality dropdown
-//                     updateDropdownHeader("municipality", "Municipality: N/A");
-
-//                     // Populates the dropdown
-//                     createDropdownContent(data);
-
-//                     //createProfiles("nation"); // TESTING
-//                     return;
-//                     //<h2>${data.county}, ${data.state}</h2>
-//                     //<p><strong>Governor:</strong> ${data.governor}</p>
-//                     //<p><strong>Senators:</strong> ${data.senators.join(", ")}</p>
-//                 }
-//             });
-//         });      
-//     });
 
 function updateDropdownHeader(layer, content) {
     document.querySelector(`#${layer}-dropdown-bar`).innerHTML = `
@@ -501,4 +393,178 @@ function addHideUnhideDropdownBar(layer) {
     });
     //const element = document.getElementById(`${layer}-dropdown-bar`);
     //element.classList.toggle("hidden");
+}
+
+// Have places get fetched when camera moves and is close to the surface
+viewer.camera.moveEnd.addEventListener(() => {
+    const cameraHeight =
+        viewer.camera.positionCartographic.height;
+    
+        const rectangle = viewer.camera.computeViewRectangle();
+
+    if (rectangle) {
+        const west = Cesium.Math.toDegrees(rectangle.west);
+        const south = Cesium.Math.toDegrees(rectangle.south);
+        const east = Cesium.Math.toDegrees(rectangle.east);
+        const north = Cesium.Math.toDegrees(rectangle.north);
+
+        console.log("West:", west);
+        console.log("South:", south);
+        console.log("East:", east);
+        console.log("North:", north);
+
+        console.log("Camera height:", cameraHeight);
+        if (cameraHeight < 500000) { fetchPlaces(west, south, east, north); }
+        if (cameraHeight > 500000) { removePlaces(); }
+    }
+
+    
+});
+
+// Fetch the places in a given location at a certain zoom
+
+// Create the places data source object
+const placesDataSource = new Cesium.GeoJsonDataSource("placeData");
+await viewer.dataSources.add(placesDataSource);
+let nextEntityId = 0; // helps with id labeling
+const session_geoids = new Set(); // Designed for storing unique values;
+
+async function fetchPlaces(west, south, east, north) {
+    // Call the API to get the place data in the given area
+    const response = await fetch(`${API_BASE}/api/geography/place?west=${west}&south=${south}&east=${east}&north=${north}`);
+    console.log(response);
+    const geojson = await response.json();
+    console.log(geojson);
+
+    for (const feature of geojson.features) {feature.id = String(nextEntityId++);}
+
+    // Creates an incoming set of geoIDs from the most recent API call
+    const incoming_geoids = new Set(geojson.features.map(feature => String(feature.properties.geoid)));
+    const new_geoids = new Set();
+
+    // Create a map to contain entities and GeoIDs
+    const entitiesByGeoid = new Map();
+
+    for(const geoid of incoming_geoids) { 
+        //console.log(geoid);
+        if (!session_geoids.has(geoid)) {
+            new_geoids.add(geoid); // new geoids to add
+            session_geoids.add(geoid); // adds missing geoids to the session as well
+        } 
+    }
+ 
+    for(const geoid of [...session_geoids]) { // ..unpacks the set as an iterable
+        if (!incoming_geoids.has(geoid)) {
+            // should delete the geoids not in this incoming session
+            session_geoids.delete(geoid);
+        } 
+        
+
+    }
+    
+    // Attempting to filter the geojson features that are returned
+    geojson.features = geojson.features.filter(feature => {
+        const geoid = String(feature.properties.geoid);
+        return session_geoids.has(geoid);
+    });
+    console.log(geojson); // Still in geojson
+
+
+    
+
+    const places = await Cesium.GeoJsonDataSource.load(geojson); // Creates a new GeoJsonDataSource object and converts the GeoJson features into Cesium entities
+    
+    // Add place entities to the placeData dataSource
+    for (const entity of places.entities.values) {
+        // this line accesses the geoid from the cesium entity.
+        const geoid = entity.properties.geoid.getValue(); 
+
+        // Update the map
+        if (!entitiesByGeoid.has(geoid)) { entitiesByGeoid.set(geoid, []); } // Initalizes a key and empty value
+        entitiesByGeoid.get(geoid).push(entity); // adds the entity to the GeoID key
+        
+        // Adds place to the placeData data source if new.
+        if (new_geoids.has(geoid)) { placesDataSource.entities.add(entity); }
+    }
+    
+    for (const entity of [...placesDataSource.entities.values]) {
+        const geoid = String(entity.properties.geoid.getValue());
+        if (!session_geoids.has(geoid)) {
+            // Removes place from the dataSource if it's not in session.
+            placesDataSource.entities.remove(entity); 
+            // Remove entites in the map based on GeoID if the GeoID is not in session.
+            entitiesByGeoid.delete(geoid);
+        }
+    }
+
+
+
+    console.log(viewer.dataSources.contains(placesDataSource));
+    console.log(placesDataSource.entities.values.length);
+
+    console.log(viewer.dataSources);
+    
+    
+    // Iterate through the Map and create the labels
+    for (const geoid of entitiesByGeoid.keys()) {
+        const firstEntity = entitiesByGeoid.get(geoid)[0];
+        const name = firstEntity.properties.name.getValue();
+        const geoID = firstEntity.properties.geoid.getValue();
+        const labelLatitude = firstEntity.properties.label_latitude.getValue();
+        const labelLongitude = firstEntity.properties.label_longitude.getValue();
+
+        // Prevent duplicate labels
+        if (placesDataSource.entities.getById(geoID + "-label")) { continue; }
+
+        // Create the label center
+        const center = Cesium.Cartesian3.fromDegrees(labelLongitude, labelLatitude);
+        // Add a label to the created boundary
+        const label = placesDataSource.entities.add({
+            id: geoID + "-label",
+            position: center, // Trying to make this work
+            properties: firstEntity.properties, // Should adopt the properties of the represented entity
+
+            label: {
+                text: name,
+                font: "24px sans-serif",
+                fillColor: Cesium.Color.WHITE,
+                outlineColor: Cesium.Color.BLACK,
+                outlineWidth: 2,
+
+                style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+
+                // Creates a rectangular area behind the text
+                showBackground: true,
+                //backgroundColor: Cesium.Color.BLACK.withAlpha(0.01),
+                backgroundColor: Cesium.Color.TRANSPARENT,
+                backgroundPadding: new Cesium.Cartesian2(10, 6),
+              
+                verticalOrigin: Cesium.VerticalOrigin.Center,
+                horizontalOrigin:Cesium.HorizontalOrigin.Center,
+                disableDepthTestDistance: 15000000, // maybe i can make an if condition for if the location is visible on the screen
+                //eyeOffset: new Cesium.Cartesian3(0, 0, -10000),
+
+                distanceDisplayCondition:
+                    new Cesium.DistanceDisplayCondition(
+                        0.0,
+                        500000.0
+                    )
+            }
+        });
+        //console.log("GeoJSON boundary label was successfully added to the globe!");
+
+        // Adds styling during hover
+        label.hoverStyle = {
+            fillColor: Cesium.Color.YELLOW,
+            outlineColor: Cesium.Color.RED
+        };
+        //console.log("The inital styling for the .hoverStyle is added!");
+        //console.log(`'${file}' finished!`);
+    }    
+
+}
+
+async function removePlaces() {
+    placesDataSource.entities.removeAll();
+    session_geoids.clear();
 }
