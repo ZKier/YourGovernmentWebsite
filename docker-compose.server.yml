@@ -1,0 +1,42 @@
+services:
+  backend:
+    build: ./python
+    ports:
+      - "${TAILSCALE_IP}:5000:5000"
+    volumes:
+      - ./python:/app
+      - ./data:/data:ro
+      - ./government.db:/app/government.db
+
+  database:
+    image: postgis/postgis:latest
+    environment:
+      POSTGRES_DB: government
+      POSTGRES_USER: government_user
+      POSTGRES_PASSWORD: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    ports:
+      - "${TAILSCALE_IP}:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin-container
+    environment:
+      PGADMIN_DEFAULT_EMAIL:
+      PGADMIN_DEFAULT_PASSWORD:
+    ports:
+      - "${TAILSCALE_IP}:5050:80"
+    depends_on:
+      - database
+      
+volumes:
+  postgres_data:
+
+secrets:
+  pgadmin_password:
+    file: /projects/yourgovernmentsecrets/pgadmin_password.txt
+
+  postgres_password:
+    file: /projects/yourgovernmentsecrets/postgres_password.txt

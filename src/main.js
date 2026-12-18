@@ -421,10 +421,27 @@ viewer.camera.moveEnd.addEventListener(() => {
     
 });
 
-// Fetch the places in a given location at a certain zoom
+displayGeoJSON('/data/us_state_data.geojson');
+displayGeoJSON('/data/us_nation.geojson');
 
-// Create the places data source object
-const placesDataSource = new Cesium.GeoJsonDataSource("placeData");
+async function displayGeoJSON(geoJSONFile) {
+    console.log(geoJSONFile);
+    //const boundaries = [];
+    
+    // Pull the GeoJSON data to create a boundary.
+    const boundary = await Cesium.GeoJsonDataSource.load(geoJSONFile,
+        {
+            stroke: Cesium.Color.RED,
+            fill: Cesium.Color.TRANSPARENT,
+            strokeWidth: 5,
+            clampToGround: false
+        });
+    
+    console.log(boundary);
+}
+
+// Fetch the places in a given location at a certain zoom
+const placesDataSource = new Cesium.GeoJsonDataSource("placeData"); // Create the places data source object
 await viewer.dataSources.add(placesDataSource);
 let nextEntityId = 0; // helps with id labeling
 const session_geoids = new Set(); // Designed for storing unique values;
