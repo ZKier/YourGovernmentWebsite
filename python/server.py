@@ -23,7 +23,7 @@ load_dotenv(env)
 # Variables for the PostgreSQL server connection
 db_name = os.getenv("POSTGRES_DB")
 db_user = os.getenv("POSTGRES_USER")
-db_password = os.getenv("POSTGRES_PASSWORD")
+db_password = Path("/run/secrets/postgres_password").read_text().strip()
 db_port = os.getenv("POSTGRES_PORT")
 db_host = "database"
 
